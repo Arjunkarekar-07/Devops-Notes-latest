@@ -1,0 +1,63 @@
+
+============= Kodekloud Daily Labs ==================
+
+
+Hands On Labs:
+===================== LINUX  ================================================
+
+1. Create a user with non interactive shell which means the user cannot login sometimes just the user will be required 
+ 		$ sudo useradd -s /sbin/nolgin rose.
+
+
+2. Create a user names siva and set the expiry date to 2024-01-28
+	    $ sudo useradd -e 2024-01-28 siva
+
+3. Disable root login on all the app servers
+		$ sudo vi /etc/ssh/sshd_config -> Disable PermiRootLogin no and restart sshd service
+
+4. Grant exectutable permissions to the /tmp/xfusioncorp.sh on apserver 1 
+		$ sudo chmod 755 /tmp/xfusioncorp.sh
+
+5. Add a passwordless authentatication from jump host to all app servers 
+        $ ssh-keygen
+		$ ssh-copy-id tony@182.43.54.5 
+
+
+
+=================== Kubernetes ===========================================================
+
+1. Create a pod name pod-httpd, and add app label called httpd_app and use the httpd image with latest tag
+ 
+		apiVersion: v1
+		kind: Pod
+		metadata:
+		  name: pod-httpd
+		  labels:
+			app: httpd_app
+		spec:
+		  containers:
+		  - name: httpd-container
+			image: httpd:latest
+
+
+2. Create a deployment nginx whith image nginx:latest 
+
+		apiVersion: apps/v1
+		kind: Deployment
+		metadata:
+		  name: nginx
+		  labels:
+			app: nginx
+		spec:
+		  replicas: 3
+		  selector:
+			matchLabels:
+			  app: nginx-app
+		  template:
+			metadata:
+			  labels:
+				app: nginx-app
+			spec:
+			  containers:
+			  - name: nginx-container
+				image: nginx:latest

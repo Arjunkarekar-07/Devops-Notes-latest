@@ -1,0 +1,44 @@
+git init 
+git add files
+git status
+git commit -m "first commint"
+git log (view recent commits)
+git diff file_name (previous changes)
+git checkout file_name (revert back to original changes) 
+git remote add origin 'Url'
+git remote set-url origin <new-repo-url> (To set it to new url)
+git push -u origin main
+git push origin main --force (Force push)
+git rm --cached awscli_accessKeys.csv (Remove sensitive files)
+================================
+GitIgnore - when we want to ignore files (.getignore)
+
+git rm --chached -r (to recall it to a nomal dir) 
+git init 
+vi .dstore 
+//add the files you want to ignore 
+*.txt
+
+git status  -- you will not see that files
+git commit -m "Gitignore commit" 
+
+================================
+cloning
+git clone "url"
+================================
+branching and merging
+
+git branch (view current branch) 
+
+git branch new_branch 
+
+git checkout new_branch
+commit changes 
+
+get checkout main
+git merge new_branch 
+
+=========forking and pull requests============
+
+forking is copying the whole repository into our repository
+git clone -> new feature , add more code -> commit -> own repository -> then to do changes in the main repo then have to pull request to main repo then if the owner acceppts the changes then this midification will be added (like merging) 

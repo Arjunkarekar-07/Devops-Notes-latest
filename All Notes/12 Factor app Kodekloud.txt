@@ -1,0 +1,41 @@
+1 -> Codebase 2--> Dependencies 3-> Config 4-> baking services  5 -> Build,release,run -> 6 -> Process 7-> Port binding 8-> Concurrency 9-> Disposability 10 -> Dev/prod parity 11-> Logs 12 -> Admin Processes
+
+========== app.py ================
+1. Codebase 
+-----------
+from flask import Flask 
+app = Glas(__name__)
+
+@app.route('/')
+def welocomeTokodeKloud():
+  return "Welcome to KODEKLOUD"
+  
+if __name__ == "__main__":
+  app.run(host="0.0.0.0", debug=True
+  
+When accessed from a browser Welcome to KODEKLOUD will show this is on localhost 
+==================================
+
+2. Explicitly declare and isolate dependencies  
+
+Explicitly declare means a developer might be working on a specific version we try the run the app with diff version it might not run so maintaining the version is correct and installing it in the multiple customer environment. In python we will have a requirements.txt file which will hold the dependencies and install one by one.
+
+Isolate dependencies -> You may need different versions of packages based on diff services hence isolating packages is very important for ex we can run application in diff python env using viritual environment or run in the app in docker were applicaiton will be isolated
+
+DockerFile
+------------------
+FROM python:3.10-alpine
+
+WORKDIR /kodekloud0twelve-dactor-app
+
+COPY requirements.txt/ kodekloud-twleve-factor-app
+
+RUN pip install -r requirements.txt --no-cache-dir
+
+COPY . /kodekloud-twelve-factor-app
+
+CMD python app.py
+
+docker build -> Build the app
+docker run -> will run the app 
+

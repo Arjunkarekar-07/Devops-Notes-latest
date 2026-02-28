@@ -1,0 +1,801 @@
+================= Helm Chart Architecture ====================
+
+my-helm-chart/
+│
+├── Chart.yaml                # Information about the chart (name, version, etc.)
+├── values.yaml               # The default configuration values for this chart
+│
+├── charts/                   # Any dependent charts (subcharts)
+├── templates/                # All Kubernetes resource templates go here
+│   ├── deployment.yaml       # Example: Deployment definition
+│   ├── service.yaml          # Example: Service definition
+│   ├── configmap.yaml        # Example: ConfigMap definition (optional)
+│   ├── ingress.yaml          # Example: Ingress definition (optional)
+│   ├── _helpers.tpl          # Helper template macros (optional)
+│   └── NOTES.txt             # Usage notes displayed after install/upgrade (optional)
+│
+├── crds/                     # Custom Resource Definitions (CRDs) (optional)
+│
+└── README.md                 # Chart documentation (optional)
+
+--------------------------------
+Explanation of Key Files/Folders
+--------------------------------
+Chart.yaml
+The main descriptor for the chart: name, version, dependencies, etc.
+
+values.yaml
+Default configuration for your chart. Users can override these at install time.
+
+charts/
+Directory for any dependency (sub)charts. Can be empty.
+
+templates/
+Contains all your YAML templates that are rendered into Kubernetes manifests.
+
+crds/
+If your application uses CRDs, place their manifests here.
+
+README.md
+Chart documentation; instructions, configuration examples, etc.
+
+------ Chart.yaml --------------
+apiVersion: v2
+name: my-helm-chart
+description: A Helm chart for Kubernetes example
+type: application
+version: 0.1.0
+appVersion: "1.0"
+
+
+------ values.yaml -----------------------
+replicaCount: 1
+
+image:
+  repository: nginx
+  tag: "1.25.1"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+resources: {}
+
+
+-------- templates/deployment.yaml --------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "my-helm-chart.fullname" . }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "my-helm-chart.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "my-helm-chart.name" . }}
+    spec:
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: 80
+
+
+
+-------------- templates/service.yaml ------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "my-helm-chart.fullname" . }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: 80
+  selector:
+    app: {{ include "my-helm-chart.name" . }}
+
+
+
+=================== Notes from the Youtube ================= 
+
+Creating a helloworld helm chart
+
+$ helm create helloworld
+
+pwd -> minikube@e2e-81-105:~/helloworld$ ls -ltr
+total 20
+drwxr-xr-x 3 minikube minikube 4096 Jul 23 20:49 templates
+drwxr-xr-x 2 minikube minikube 4096 Jul 23 20:49 charts
+-rw-r--r-- 1 minikube minikube 1146 Jul 23 20:49 Chart.yaml
+-rw-r--r-- 1 minikube minikube 4295 Jul 23 20:49 values.yaml
+
+$ helm install myhelloworld helloworld
+minikube@e2e-81-105:~$ helm ls -a -n minikube
+NAME            NAMESPACE       REVISION        UPDATED                                 STATUS          CHART               APP VERSION
+myhelloworld    minikube        1               2025-07-23 20:50:01.842621786 +0530 IST deployed        helloworld-0.1.0    1.16.0
+nginx-service   minikube        1               2025-07-22 22:25:42.653931639 +0530 IST deployed        ngin
+
+minikube@e2e-81-105:~$ helm uninstall myhelloworld -n minikube
+release "myhelloworld" uninstalled
+
+
+-----------------Helm Commands ----------------
+1. Create helm chart
+$ helm create helloworld 
+
+2. Install helm Chart
+$ helm install myhelloworldrelease helloworld 
+
+3. Helm Upgrade -- After changing any congfiguration in the helm chart we can run this.
+$ helm upgrade myhelloworldrelease helloworld
+
+minikube@e2e-81-105:~$ helm ls -a -n minikube
+NAME            NAMESPACE       REVISION        UPDATED                                 STATUS          CHART               APP VERSION
+myhelloworld    minikube        2               2025-07-23 21:16:11.902969534 +0530 IST deployed        helloworld-0.1.1    1.16.0
+
+
+minikube@e2e-81-105:~$ helm upgrade myhelloworld helloworld -n minikube
+Release "myhelloworld" has been upgraded. Happy Helming!
+NAME: myhelloworld
+LAST DEPLOYED: Wed Jul 23 21:16:11 2025
+NAMESPACE: minikube
+STATUS: deployed
+REVISION: 2 --- Revision will get changed 
+NOTES:
+1. Get the application URL by running these commands:
+  export NODE_PORT=$(kubectl get --namespace minikube -o jsonpath="{.spec.ports[0].nodePort}" services myhelloworld)
+  export NODE_IP=$(kubectl get nodes --namespace minikube -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+
+
+4. Helm Rollback ---- Need to specify the revesion number while running the rollback command
+$ helm rollback myhelloworld 1 helloworld
+
+minikube@e2e-81-105:~$ helm rollback myhelloworld 1 helloworld -n minikube
+Rollback was a success! Happy Helming!
+
+
+Note: after the rollback the revision will also increase not decrease 
+minikube@e2e-81-105:~$ helm ls -n minikube
+NAME            NAMESPACE       REVISION        UPDATED                                 STATUS          CHART               APP VERSION
+myhelloworld    minikube        4               2025-07-23 23:06:44.505737414 +0530 IST deployed        helloworld-0.1.0    1.16.0
+
+
+5. Helm --debug -dry-run 
+To Validate helm chart before install 
+
+helm install --dey-run -debug ----> kubernetes API server -----> YAML (k8s resources)
+
+$ helm install myhelloworld --debug --dry-run helloworld 
+
+---ouput----------------
+minikube@e2e-81-105:~$ helm install myhelloworld --debug --dry-run helloworld -n minikube
+install.go:225: 2025-07-23 23:12:14.836904352 +0530 IST m=+0.071941312 [debug] Original chart version: ""
+install.go:242: 2025-07-23 23:12:14.836956942 +0530 IST m=+0.071993892 [debug] CHART PATH: /home/minikube/helloworld
+
+NAME: myhelloworld
+LAST DEPLOYED: Wed Jul 23 23:12:14 2025
+NAMESPACE: minikube
+STATUS: pending-install
+REVISION: 1
+USER-SUPPLIED VALUES:
+{}
+
+COMPUTED VALUES:
+affinity: {}
+autoscaling:
+  enabled: false
+  maxReplicas: 100
+  minReplicas: 1
+  targetCPUUtilizationPercentage: 80
+fullnameOverride: ""
+image:
+  pullPolicy: IfNotPresent
+  repository: nginx
+  tag: ""
+imagePullSecrets: []
+ingress:
+  annotations: {}
+  className: ""
+  enabled: false
+  hosts:
+  - host: chart-example.local
+    paths:
+    - path: /
+      pathType: ImplementationSpecific
+  tls: []
+livenessProbe:
+  httpGet:
+    path: /
+    port: http
+nameOverride: ""
+nodeSelector: {}
+podAnnotations: {}
+podLabels: {}
+podSecurityContext: {}
+readinessProbe:
+  httpGet:
+    path: /
+    port: http
+replicaCount: 2
+resources: {}
+securityContext: {}
+service:
+  port: 80
+  type: NodePort
+serviceAccount:
+  annotations: {}
+  automount: true
+  create: true
+  name: ""
+tolerations: []
+volumeMounts: []
+volumes: []
+
+HOOKS:
+---
+# Source: helloworld/templates/tests/test-connection.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "myhelloworld-test-connection"
+  labels:
+    helm.sh/chart: helloworld-0.1.1
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: myhelloworld
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['myhelloworld:80']
+  restartPolicy: Never
+MANIFEST:
+---
+# Source: helloworld/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: myhelloworld
+  labels:
+    helm.sh/chart: helloworld-0.1.1
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: myhelloworld
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+---
+# Source: helloworld/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: myhelloworld
+  labels:
+    helm.sh/chart: helloworld-0.1.1
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: myhelloworld
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: NodePort
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: myhelloworld
+---
+# Source: helloworld/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: myhelloworld
+  labels:
+    helm.sh/chart: helloworld-0.1.1
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: myhelloworld
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: helloworld
+      app.kubernetes.io/instance: myhelloworld
+  template:
+    metadata:
+      labels:
+        helm.sh/chart: helloworld-0.1.1
+        app.kubernetes.io/name: helloworld
+        app.kubernetes.io/instance: myhelloworld
+        app.kubernetes.io/version: "1.16.0"
+        app.kubernetes.io/managed-by: Helm
+    spec:
+      serviceAccountName: myhelloworld
+      containers:
+        - name: helloworld
+          image: "nginx:1.16.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+
+NOTES:
+1. Get the application URL by running these commands:
+  export NODE_PORT=$(kubectl get --namespace minikube -o jsonpath="{.spec.ports[0].nodePort}" services myhelloworld)
+  export NODE_IP=$(kubectl get nodes --namespace minikube -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+---------------------------------------------------------------
+
+6. Helm template 
+Renders the chart templates locally. 
+
+helm template --> YAML(Validate yaml's without connecting to k8s api server)
+
+$ helm template helloworld
+
+---- OUTPUT ----------------------------------------
+minikube@e2e-81-105:~$ helm template helloworld
+---
+# Source: helloworld/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: release-name-helloworld
+  labels:
+    helm.sh/chart: helloworld-0.1.1
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: release-name
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+---
+# Source: helloworld/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: release-name-helloworld
+  labels:
+    helm.sh/chart: helloworld-0.1.1
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: release-name
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: NodePort
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: release-name
+---
+# Source: helloworld/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: release-name-helloworld
+  labels:
+    helm.sh/chart: helloworld-0.1.1
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: release-name
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: helloworld
+      app.kubernetes.io/instance: release-name
+  template:
+    metadata:
+      labels:
+        helm.sh/chart: helloworld-0.1.1
+        app.kubernetes.io/name: helloworld
+        app.kubernetes.io/instance: release-name
+        app.kubernetes.io/version: "1.16.0"
+        app.kubernetes.io/managed-by: Helm
+    spec:
+      serviceAccountName: release-name-helloworld
+      containers:
+        - name: helloworld
+          image: "nginx:1.16.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+---
+# Source: helloworld/templates/tests/test-connection.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "release-name-helloworld-test-connection"
+  labels:
+    helm.sh/chart: helloworld-0.1.1
+    app.kubernetes.io/name: helloworld
+    app.kubernetes.io/instance: release-name
+    app.kubernetes.io/version: "1.16.0"
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['release-name-helloworld:80']
+  restartPolicy: Never
+-----------------------------------------------------------------------------------
+ 
+5. Helm lint 
+Find any erros or misconfiguration 
+
+$ helm lint helloworld 
+
+minikube@e2e-81-105:~$ helm lint helloworld -n minikube
+==> Linting helloworld
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+
+
+6. helm uninstall 
+To remove helm chart 
+
+$ helm uninstall myhelloworld
+
+============================ Creating Own Custom Chart ===================
+
+Steps: 
+1. Python Application with REST API 
+2. Create Docker Container 
+3. Push Docker image to docker repository 
+4. Create HelmChart for Python REST API app
+5. Install the Helm Chart
+6. Verify the helm chart after installation 
+
+
+Github Link: https://github.com/rahulwagh/python-flask-rest-api-project/blob/main/dockerfile
+
+
+============================== Helmfile ================================
+
+1. What is Helmfile and Why we need it? 
+		
+		
+		helm commands									$ helmfile sync (This command can do both install and uninstall reading the helmfile)
+		helm install my-app ./my-chart   ---> 
+		helm uninstall my-app 
+	
+Sample Helmfile 
+---
+releases:
+  - name: helloworld
+    chart: ./hellworld  --> Name of helmchart
+    installed: true 	--> Set true for install 
+
+
+Live Example -----------------------------------
+minikube@e2e-81-105:~/helmfile-learning$ ls -ltr
+total 8
+drwxr-xr-x 4 minikube minikube 4096 Aug  7 22:50 helloworld
+-rw-rw-r-- 1 minikube minikube   90 Aug  7 22:55 helmfile.yaml
+
+
+minikube@e2e-81-105:~/helmfile-learning$ cat helmfile.yaml
+---
+releases:
+  - name: helloworldrelease
+    chart: ./helloworld
+    installed: true --> if you set it to false then it will uninstall helm chart
+	
+	
+minikube@e2e-81-105:~/helmfile-learning$ helmfile sync
+Building dependency release=helloworldrelease, chart=helloworld
+Upgrading release=helloworldrelease, chart=helloworld
+Release "helloworldrelease" does not exist. Installing it now.
+NAME: helloworldrelease
+LAST DEPLOYED: Thu Aug  7 22:55:31 2025
+NAMESPACE: default
+STATUS: deployed
+REVISION: 1
+NOTES:
+1. Get the application URL by running these commands:
+  export POD_NAME=$(kubectl get pods --namespace default -l "app.kubernetes.io/name=helloworld-release,app.kubernetes.io/instance=helloworldrelease" -o jsonpath="{.items[0].metadata.name}")
+  export CONTAINER_PORT=$(kubectl get pod --namespace default $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
+  echo "Visit http://127.0.0.1:8080 to use your application"
+  kubectl --namespace default port-forward $POD_NAME 8080:$CONTAINER_PORT
+
+Listing releases matching ^helloworldrelease$
+helloworldrelease       default         1               2025-08-07 22:55:31.259855753 +0530 IST deployed        helloworld-release-0.1.0     1.16.0
+
+
+UPDATED RELEASES:
+NAME                CHART          VERSION         DURATION
+helloworldrelease   ./helloworld   release-0.1.0         0s
+
+
+How to pull the helmcharts from the github 
+--> Install the helm git plugin.
+
+
+minikube@e2e-81-105:~$ cat helmfile.yaml
+---
+repositories:
+  - name: hellworld
+    url: git+https://github.com/rahulwagh/helmchart@helloworld?ref=master&sparse=0
+
+releases:
+  - name: helloworld
+    chart: helloworld/helloworld
+    installed: true
+
+
+Then in terminal do
+$ hemlfile sync -> the helm chart will be downloaded from the gihub repository
+
+
+
+2. Install multiple HelmChart possible ? -> yes
+
+helmfile.yaml
+--releases
+  - name: helloworld
+    chart: ./hellworld
+	installed: true
+	
+  - name: hellworld2
+    chart: ./hellworld2
+	installed: true
+	
+$ helm sync 	
+	
+
+================ helm repo ======================
+
+1. How to use helm repo cli? 
+2. How to search different charts ? 
+
+These are the prebuilt charts are readible availble we can import thos charts from the helm repo 
+
+$ helm search hub wordpress
+
+minikube@e2e-81-105:~$ helm search hub wordpress
+URL                                                     CHART VERSION   APP VERSION             DESCRIPTION          
+https://artifacthub.io/packages/helm/kube-wordp...      0.1.0           1.1                     this is my wordpress package
+https://artifacthub.io/packages/helm/wordpress-...      1.0.2           1.0.0                   A Helm chart for deploying Wordpress+Mariadb st...
+https://artifacthub.io/packages/helm/bizlinked/...      25.0.5          6.8.2                   WordPress is the world's most popular blogging ...
+https://artifacthub.io/packages/helm/bitnami-ak...      15.2.13         6.1.0                   WordPress is the world's most popular blogging ...
+https://artifacthub.io/packages/helm/shubham-wo...      0.1.0           1.16.0                  A Helm chart for Kubernetes
+https://artifacthub.io/packages/helm/bitnami/wo...      25.0.5          6.8.2                   WordPress is the world's most popular blogging ...
+https://artifacthub.io/packages/helm/schichtel/...      0.9.3           6.8.1                   A Helm chart for WordPress
+https://artifacthub.io/packages/helm/sikalabs/w...      0.2.0                                   Simple Wordpress     
+https://artifacthub.io/packages/helm/devops/wor...      0.12.0          1.16.0                  Wordpress helm chart 
+https://artifacthub.io/packages/helm/sikademo/w...      2020.11.18                              Example Wordpress Chart (with MySQL)
+https://artifacthub.io/packages/helm/skywordpre...      0.1.0           1.16.0                  A Helm chart for WordPress
+ETC....
+
+
+To know from which repo you are running the chart you can run this below command
+
+minikube@e2e-81-105:~$ helm repo list
+NAME            URL
+hellworld       git+https://github.com/rahulwagh/helmchart@helloworld?ref=master&sparse=0
+
+
+How to add a repo ? 
+$ helm repo add bitnami https://chars.bitnami.com/bitnami
+
+How do we know how to run the helm chart which is built by the develepors 
+$ helm show readme bitnami/wordpress --version 15.2.13
+
+
+========================= Hooks & Test ===================
+
+
+
+	  Pre-Install 		  Post-Install		
+		 |					 | 
+Charts -----> Helm install ----> charts (v1) ---> kubernetes api server 
+
+preinstall -> when you need to perform some operations before the helm installation we should use preinstall
+postinstall -> when you need to preform some operations after the helm installation we should use postinstall 
+
+There are others hooks as well like: pre-install, post-install, pre-delete, post-delete, pre-upgrade, post-upgrade, pre-rollback, post-rollback, test
+
+
+One advantage of the hooks are we can use normal k8s resource as hooks 
+
+minikube@e2e-81-105:~/helmfile-learning$ tree .
+.
+├── helloworld
+│   ├── Chart.yaml
+│   ├── charts
+│   ├── templates
+│   │   ├── NOTES.txt
+│   │   ├── _helpers.tpl
+│   │   ├── deployment.yaml
+│   │   ├── hooks
+│   │   │   └── pre-install.yaml
+│   │   ├── hpa.yaml
+│   │   ├── ingress.yaml
+│   │   ├── service.yaml
+│   │   ├── serviceaccount.yaml
+│   │   └── tests
+│   │       └── test-connection.yaml
+│   └── values.yaml
+└── helmfile.yaml
+
+5 directories, 12 files
+
+
+------------ Examples -------------- 
+
+Batch
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: "{{ include "helloworld.fullname" . }}-pre-install-job-hook"
+  labels:
+    {{- include "helloworld.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": "pre-install"
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": "hook-succeeded"   # After the hook success it will delete the hooks
+spec:
+  template:
+    spec:
+      containers:
+        - name: pre-install
+          image: busybox
+          imagePullPolicy: IfNotPresent
+          command: ['sh', '-c', 'echo pre-install Pod is Running ; sleep 10']
+      restartPolicy: OnFailure
+      terminationGracePeriodSeconds: 0
+  backoffLimit: 3
+  completions: 1
+  parallelism: 1
+
+---> After 10 seconds the hook will be deleted and then it will install the helm chart		
+
+Deployment
+apiVersion: app/v1
+Kind: Deployment
+metadata: 
+	name: nginx-deployment
+	labels: 
+	  app: nginx
+spec:
+  replicas: 3
+  selector:
+    matchlabels: 
+
+
+Service
+Service: v1
+Kind: Service
+metadata:
+  name: my-service
+spec: 
+  selector:
+    app.kubernetes.io/name: MyApp
+  ports:
+    - protocol: TCP
+	  port: 80
+		
+
+
+=========================== Helm Test ============================
+
+This is unit test to validate a helm chart 
+
+$ minikube@e2e-81-105:~/helmfile-learning$ tree .
+.
+├── helloworld
+│   ├── Chart.yaml
+│   ├── charts
+│   ├── templates
+│   │   ├── NOTES.txt
+│   │   ├── _helpers.tpl
+│   │   ├── deployment.yaml
+│   │   ├── hpa.yaml
+│   │   ├── ingress.yaml
+│   │   ├── service.yaml
+│   │   ├── serviceaccount.yaml
+│   │   └── tests
+│   │       └── test-connection.yaml
+│   └── values.yaml
+└── helmfile.yaml
+
+4 directories, 11 files
+
+The below just wget the url and test 
+
+
+minikube@e2e-81-105:~/helmfile-learning$ cat helloworld/templates/tests/test-connection.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "helloworld.fullname" . }}-test-connection"
+  labels:
+    {{- include "helloworld.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ include "helloworld.fullname" . }}:{{ .Values.service.port }}']
+  restartPolicy: Never
+
+minikube@e2e-81-105:~/helmfile-learning$ helm install helloworld helloworld/
+NAME: helloworld
+LAST DEPLOYED: Fri Aug  8 00:35:51 2025
+NAMESPACE: default
+STATUS: deployed
+REVISION: 1
+NOTES:
+1. Get the application URL by running these commands:
+  export POD_NAME=$(kubectl get pods --namespace default -l "app.kubernetes.io/name=helloworld-release,app.kubernetes.io/instance=helloworld" -o jsonpath="{.items[0].metadata.name}")
+  export CONTAINER_PORT=$(kubectl get pod --namespace default $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
+  echo "Visit http://127.0.0.1:8080 to use your application"
+  kubectl --namespace default port-forward $POD_NAME 8080:$CONTAINER_PORT
+  
+  
+minikube@e2e-81-105:~/helmfile-learning$ helm test helloworld
+NAME: helloworld
+LAST DEPLOYED: Fri Aug  8 00:35:51 2025
+NAMESPACE: default
+STATUS: deployed
+REVISION: 1
+TEST SUITE:     helloworld-helloworld-release-test-connection
+Last Started:   Fri Aug  8 00:36:30 2025
+Last Completed: Fri Aug  8 00:36:35 2025
+Phase:          Succeeded
+NOTES:
+1. Get the application URL by running these commands:
+  export POD_NAME=$(kubectl get pods --namespace default -l "app.kubernetes.io/name=helloworld-release,app.kubernetes.io/instance=helloworld" -o jsonpath="{.items[0].metadata.name}")
+  export CONTAINER_PORT=$(kubectl get pod --namespace default $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
+  echo "Visit http://127.0.0.1:8080 to use your application"
+  kubectl --namespace default port-forward $POD_NAME 8080:$CONTAINER_PORT
+minikube@e2e-81-105:~/helmfile-learning$ kubectl get svc
+NAME                            TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)   AGE
+helloworld-helloworld-release   ClusterIP   10.101.240.102   <none>        80/TCP    47s
+kubernetes                      ClusterIP   10.96.0.1        <none>        443/TCP   35d
+
+
+
+NOTE:
+expressions, pipe, template, include, conditions all these topics are missing. these are the important topics for the interview .
